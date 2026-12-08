@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScamCheck – Check a message before you tap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Noto+Sans+Telugu:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&family=Noto+Sans+Malayalam:wght@400;600&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Gujarati:wght@400;600&family=Noto+Sans+Gurmukhi:wght@400;600&family=Noto+Sans+Oriya:wght@400;600&family=Noto+Naskh+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#17202b; --muted:#5b6672; --paper:#f4f7f6; --card:#fff; --line:#d9e0e3;
+          --blue:#1f3fbf; --red:#d3263a; --amber:#c98200; --green:#1c8a58; --flag:#ffe0e3; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); line-height:1.5;
+         font-family:"Bricolage Grotesque","Noto Sans Telugu","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Kannada","Noto Sans Malayalam","Noto Sans Bengali","Noto Sans Gujarati","Noto Sans Gurmukhi","Noto Sans Oriya","Noto Naskh Arabic",system-ui,sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:clamp(2rem,7vw,3rem); line-height:1.05; margin:0 0 10px; font-weight:800; letter-spacing:-.02em; }
+  .lead { color:var(--muted); margin:0 0 24px; max-width:46ch; }
+  label { display:block; font-weight:600; margin-bottom:6px; }
+  textarea { width:100%; min-height:140px; padding:14px; font:inherit; color:inherit; border:2px solid var(--line);
+             border-radius:10px; background:var(--card); resize:vertical; }
+  textarea:focus, select:focus, button:focus-visible, a:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  select, .ghost { font:inherit; padding:10px 12px; border-radius:10px; border:2px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  .go { font:inherit; font-weight:600; background:var(--blue); color:#fff; border:0; padding:12px 22px;
+        border-radius:10px; cursor:pointer; flex:1 1 160px; }
+  .go:disabled { opacity:.6; cursor:wait; }
+  #thumb { display:none; align-items:center; gap:10px; margin-top:10px; font-size:.9rem; color:var(--muted); }
+  #thumb img { height:56px; border-radius:8px; border:1px solid var(--line); }
+  .samples { margin:14px 0 0; color:var(--muted); font-size:.92rem; }
+  .samples button { font:inherit; font-size:.9rem; background:none; border:1px solid var(--line); border-radius:999px;
+                    padding:5px 12px; margin:4px 6px 0 0; cursor:pointer; color:var(--ink); }
+  .samples button:hover { border-color:var(--blue); }
+  #error { color:var(--red); font-weight:600; margin-top:12px; min-height:1.2em; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px 18px; margin-top:26px; }
+  #result, #dash { display:none; }
+  .gauge { text-align:center; }
+  .gauge svg { width:min(320px,90%); height:auto; }
+  .gauge .track { stroke:var(--line); }
+  .gauge .fill { transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1), stroke .4s; }
+  .score { font-size:3rem; font-weight:800; line-height:1; margin-top:-58px; }
+  .verdict { font-size:1.25rem; font-weight:800; margin:8px 0 2px; }
+  .type, .summary { color:var(--muted); margin:0; }
+  h2 { font-size:1.05rem; margin:26px 0 8px; }
+  .msg { background:var(--paper); border-radius:10px; padding:12px 14px; white-space:pre-wrap; word-break:break-word; }
+  mark { background:var(--flag); color:#8a1020; font-weight:600; padding:1px 3px; border-radius:4px; border-bottom:2px solid var(--red); }
+  ul { margin:0; padding-left:20px; } li { margin-bottom:8px; } li b { color:#8a1020; }
+  .link { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; word-break:break-all; }
+  .link small { display:block; color:var(--muted); word-break:normal; }
+  .tag { font-weight:800; margin-right:6px; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .actions a, .actions button { font:inherit; text-decoration:none; font-weight:600; color:var(--blue); background:none;
+                                border:2px solid var(--blue); padding:9px 14px; border-radius:10px; cursor:pointer; }
+  .note { color:var(--muted); font-size:.82rem; margin-top:18px; }
+  .bar { display:grid; grid-template-columns:130px 1fr 28px; gap:8px; align-items:center; font-size:.9rem; margin:6px 0; }
+  .bar i { display:block; height:10px; background:var(--blue); border-radius:5px; min-width:4px; }
+  .stats { display:flex; gap:20px; flex-wrap:wrap; margin-bottom:8px; }
+  .stats b { font-size:1.7rem; display:block; line-height:1.1; }
+  .stats span { color:var(--muted); font-size:.85rem; }
+  .linkbtn { background:none; border:0; color:var(--muted); text-decoration:underline; cursor:pointer; font:inherit; font-size:.85rem; padding:0; margin-top:10px; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; margin:0 0 22px; padding-bottom:4px; }
+  .tabs button { font:inherit; font-weight:600; background:var(--card); border:2px solid var(--line); border-radius:999px;
+                 padding:8px 16px; cursor:pointer; color:var(--ink); white-space:nowrap; }
+  .tabs button[aria-current=page] { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .view { display:none; } .view.on { display:block; }
+  .err { color:var(--red); font-weight:600; margin-top:12px; min-height:1.2em; }
+  .langs { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; }
+  .lang { text-align:left; font:inherit; background:var(--card); border:2px solid var(--line); border-radius:12px; padding:12px; cursor:pointer; color:var(--ink); }
+  .lang[aria-pressed=true] { border-color:var(--blue); background:#eef1fd; }
+  .lang b { display:block; font-size:1.3rem; } .lang small { color:var(--muted); } .lang p { margin:8px 0 0; font-size:.95rem; }
+  details { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:8px; }
+  summary { font-weight:600; cursor:pointer; } details p { margin:8px 0; } .q { font-style:italic; color:var(--muted); }
+  video { width:100%; max-height:320px; border-radius:12px; background:#000; display:none; margin-top:12px; }
+  #sample { font-size:.95rem; margin:-14px 0 20px; }
+  @media (prefers-reduced-motion: reduce) { .gauge .fill { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <nav class="tabs" aria-label="Sections">
+    <button type="button" data-view="check">Check message</button>
+    <button type="button" data-view="qr">Scan QR</button>
+    <button type="button" data-view="types">Scam types</button>
+    <button type="button" data-view="lang">Languages</button>
+  </nav>
+  <div id="view-check" class="view on">
+  <h1>Got a strange message? Check it before you tap.</h1>
+  <p class="lead">Paste an SMS, WhatsApp or email, or upload a screenshot. ScamCheck shows how risky it is and which words give it away.</p>
+  <p class="lead" id="sample"></p>
+
+  <label for="msg">Message</label>
+  <textarea id="msg" maxlength="2000" placeholder="Paste the message here"></textarea>
+  <div id="thumb"><img id="thumbImg" alt="Screenshot preview"><button class="linkbtn" id="rmImg" type="button">Remove screenshot</button></div>
+
+  <div class="row">
+    <select id="lang" aria-label="Answer language"></select>
+    <label class="ghost" for="file" style="margin:0">Add screenshot</label>
+    <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+    <button class="ghost" id="mic" type="button">Speak</button>
+    <button class="go" id="go" type="button">Check message</button>
+  </div>
+
+  <div class="samples">Try an example:
+    <button data-s="kyc" type="button">Fake KYC alert</button>
+    <button data-s="kbc" type="button">Lottery win</button>
+    <button data-s="safe" type="button">Normal delivery SMS</button>
+  </div>
+  <div id="error" role="alert"></div>
+
+  <section id="result" class="panel" aria-live="polite">
+    <div class="gauge">
+      <svg viewBox="0 0 200 110" aria-hidden="true">
+        <path class="track" d="M10 100 A90 90 0 0 1 190 100" fill="none" stroke-width="16" stroke-linecap="round"/>
+        <path id="fill" class="fill" d="M10 100 A90 90 0 0 1 190 100" fill="none" stroke-width="16" stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="282.7"/>
+      </svg>
+      <div class="score" id="score">0</div>
+      <div class="verdict" id="verdict"></div>
+      <p class="type" id="type"></p>
+      <p class="summary" id="summary"></p>
+    </div>
+    <h2>The message, with warning signs marked</h2>
+    <div class="msg" id="marked"></div>
+    <div id="flagsBox"><h2>Why it looks risky</h2><ul id="flags"></ul></div>
+    <div id="linksBox"><h2>Links found</h2><div id="links"></div></div>
+    <h2>What to do now</h2>
+    <ul id="advice"></ul>
+    <div class="actions">
+      <a href="tel:1930">Call 1930</a>
+      <a href="https://cybercrime.gov.in" target="_blank" rel="noopener">Report on cybercrime.gov.in</a>
+      <button id="share" type="button">Copy warning for family</button>
+      <button id="report" type="button">Copy report and open portal</button>
+    </div>
+    <p class="note" id="note"></p>
+  </section>
+
+  <section id="dash" class="panel">
+    <h2 style="margin-top:0">Your checks on this device</h2>
+    <div class="stats"><div><b id="dTotal">0</b><span>messages checked</span></div><div><b id="dScam">0</b><span>flagged as risky</span></div></div>
+    <div id="dBars"></div>
+    <button class="linkbtn" id="clear" type="button">Clear history</button>
+  </section>
+  </div>
+
+  <div id="view-qr" class="view">
+    <h1>Scan a QR code before you pay</h1>
+    <p class="lead">A QR code is only for paying. You never scan one to receive money.</p>
+    <div class="row"><button class="go" id="qrCam" type="button">Open camera</button>
+      <label class="ghost" for="qrFile" style="margin:0">Upload QR image</label>
+      <input id="qrFile" type="file" accept="image/*" hidden></div>
+    <video id="qrVideo" playsinline muted></video>
+    <label for="qrText" style="margin-top:18px">Or paste what the QR code says</label>
+    <textarea id="qrText" style="min-height:70px" placeholder="upi://pay?pa=name@bank&pn=Shop&am=500"></textarea>
+    <div class="row"><button class="go" id="qrCheck" type="button">Check QR</button></div>
+    <div id="qrError" class="err" role="alert"></div>
+    <section id="qrResult" class="panel" style="display:none" aria-live="polite">
+      <h2 id="qrVerdict" style="margin-top:0"></h2>
+      <ul id="qrDetails"></ul><h2>What we found</h2><ul id="qrReasons"></ul>
+      <p class="note">Scam call or message asked you to scan this? Stop and call 1930.</p>
+    </section>
+  </div>
+
+  <div id="view-types" class="view">
+    <h1>Common scams in India</h1>
+    <p class="lead">Know the pattern and you can spot the next one.</p>
+    <div id="typesList"></div>
+  </div>
+
+  <div id="view-lang" class="view">
+    <h1>Choose your language</h1>
+    <p class="lead">Results, reasons and advice appear in the language you pick. Tap one to use it.</p>
+    <div class="langs" id="langGrid"></div>
+    <p class="note">Voice input depends on your browser, and Chrome works best. Please tell us if any sample line reads wrong.</p>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const SAMPLES = {
+  kyc: `Dear customer, your SBI YONO account will be BLOCKED today. Update your KYC immediately: http://sbi-kyc-update.xyz/login or call 9876543210. Share OTP to confirm.`,
+  kbc: `Congratulations! You have won Rs 25,00,000 in the KBC Lucky Draw. Pay a processing fee of Rs 4,999 to claim your prize. Contact WhatsApp +92 300 1234567 now.`,
+  safe: `Hi, your Amazon order #402-1234567 has been delivered. Rate your experience in the app. Thanks for shopping with us.`
+};
+let imageData = null, lastResult = null;
+
+document.querySelectorAll("[data-s]").forEach(b => b.addEventListener("click", () => { $("#msg").value = SAMPLES[b.dataset.s]; }));
+
+// ----- screenshot: shrink in the browser so uploads stay small -----
+$("#file").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    imageData = c.toDataURL("image/jpeg", 0.85);
+    $("#thumbImg").src = imageData; $("#thumb").style.display = "flex";
+    URL.revokeObjectURL(url);
+  };
+  img.onerror = () => { $("#error").textContent = "Could not open that image."; };
+  img.src = url;
+});
+$("#rmImg").addEventListener("click", () => { imageData = null; $("#file").value = ""; $("#thumb").style.display = "none"; });
+
+// ----- helpers -----
+const colorFor = s => s >= 70 ? "var(--red)" : s >= 40 ? "var(--amber)" : "var(--green)";
+function highlight(text, phrases) {
+  const lower = text.toLowerCase(), ranges = [];
+  phrases.forEach(p => { if (!p) return; const i = lower.indexOf(p.toLowerCase()); if (i >= 0) ranges.push([i, i + p.length]); });
+  ranges.sort((a, b) => a[0] - b[0]);
+  const frag = document.createDocumentFragment(); let pos = 0;
+  for (const [s, e] of ranges) {
+    if (s < pos) continue;
+    frag.append(text.slice(pos, s));
+    const m = document.createElement("mark"); m.textContent = text.slice(s, e); frag.append(m); pos = e;
+  }
+  frag.append(text.slice(pos)); return frag;
+}
+function fill(el, items, render) {
+  el.replaceChildren();
+  items.forEach(it => { const li = document.createElement("li"); render(li, it); el.append(li); });
+}
+
+// ----- history (stays on this device only) -----
+const KEY = "scamcheck:history";
+function loadHistory() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+function saveHistory(h) { try { localStorage.setItem(KEY, JSON.stringify(h.slice(-50))); } catch {} }
+function renderDash() {
+  const h = loadHistory(); $("#dash").style.display = h.length ? "block" : "none"; if (!h.length) return;
+  $("#dTotal").textContent = h.length; $("#dScam").textContent = h.filter(x => x.score >= 40).length;
+  const counts = {}; h.filter(x => x.score >= 40 && x.category !== "None").forEach(x => counts[x.category] = (counts[x.category] || 0) + 1);
+  const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]), max = rows.length ? rows[0][1] : 1;
+  $("#dBars").replaceChildren(...rows.map(([name, n]) => {
+    const d = document.createElement("div"); d.className = "bar";
+    const l = document.createElement("span"); l.textContent = name;
+    const w = document.createElement("div"), i = document.createElement("i"); i.style.width = (n / max * 100) + "%"; w.append(i);
+    const c = document.createElement("span"); c.textContent = n; d.append(l, w, c); return d;
+  }));
+}
+$("#clear").addEventListener("click", () => { try { localStorage.removeItem(KEY); } catch {} renderDash(); });
+
+// ----- show result -----
+function show(d, text) {
+  lastResult = d;
+  const color = colorFor(d.score), shown = text || d.extracted_text || ""; lastText = shown;
+  $("#result").style.display = "block";
+  const f = $("#fill"); f.style.stroke = color; f.style.strokeDashoffset = 282.7;
+  requestAnimationFrame(() => requestAnimationFrame(() => { f.style.strokeDashoffset = 282.7 * (1 - d.score / 100); }));
+  $("#score").textContent = d.score; $("#score").style.color = color;
+  $("#verdict").textContent = d.verdict; $("#verdict").style.color = color;
+  $("#type").textContent = d.score >= 40 ? (d.scam_type || d.category) : "";
+  $("#summary").textContent = d.summary || "";
+  $("#marked").replaceChildren(highlight(shown, d.red_flags.map(x => x.phrase)));
+  $("#flagsBox").style.display = d.red_flags.length ? "block" : "none";
+  fill($("#flags"), d.red_flags, (li, x) => { const b = document.createElement("b"); b.textContent = x.phrase; li.append(b, " – " + x.reason); });
+  $("#linksBox").style.display = d.links.length ? "block" : "none";
+  $("#links").replaceChildren(...d.links.map(l => {
+    const box = document.createElement("div"); box.className = "link";
+    const tag = document.createElement("span"); tag.className = "tag";
+    tag.textContent = l.risk >= 50 ? "Dangerous" : l.risk >= 25 ? "Suspicious" : "No obvious problem";
+    tag.style.color = colorFor(l.risk >= 50 ? 80 : l.risk >= 25 ? 50 : 10);
+    const small = document.createElement("small"); small.textContent = l.reasons.join(" · ") || "No known tricks found. Still open it only if you expected it.";
+    box.append(tag, l.url, small); return box;
+  }));
+  fill($("#advice"), d.advice, (li, a) => { li.textContent = a; });
+  $("#note").textContent = d.source === "offline"
+    ? "The AI service was unavailable, so this is a basic pattern check in English."
+    : "AI result with link checks. Always confirm with your bank or the official company before acting.";
+  const h = loadHistory(); h.push({ t: Date.now(), score: d.score, category: d.category }); saveHistory(h); renderDash();
+  $("#result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+$("#share").addEventListener("click", async () => {
+  if (!lastResult) return;
+  const msg = `Scam alert: I checked a message that looks like "${lastResult.category}" (risk ${lastResult.score}/100). Do not click its links or share any OTP. Report scams at cybercrime.gov.in or call 1930.`;
+  try { await navigator.clipboard.writeText(msg); $("#share").textContent = "Copied"; }
+  catch { $("#share").textContent = "Copy not allowed here"; }
+  setTimeout(() => { $("#share").textContent = "Copy warning for family"; }, 2000);
+});
+
+$("#go").addEventListener("click", async () => {
+  const text = $("#msg").value.trim(); $("#error").textContent = "";
+  if (!text && !imageData) { $("#error").textContent = "Paste a message or add a screenshot first."; return; }
+  const btn = $("#go"); btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    const res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, language: $("#lang").value, image: imageData }) });
+    let data = {}; try { data = await res.json(); } catch {}
+    if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+    show(data, text);
+  } catch (e) { $("#error").textContent = e.message; }
+  finally { btn.disabled = false; btn.textContent = "Check message"; }
+});
+// ===== tabs =====
+const VIEWS = ["check", "qr", "types", "lang"];
+function showView(v) {
+  if (!VIEWS.includes(v)) v = "check";
+  VIEWS.forEach(n => {
+    $("#view-" + n).classList.toggle("on", n === v);
+    document.querySelector(`[data-view=${n}]`).setAttribute("aria-current", n === v ? "page" : "false");
+  });
+  if (v !== "qr") stopCam();
+  if (location.hash.slice(1) !== v) location.hash = v;
+}
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+window.addEventListener("hashchange", () => showView(location.hash.slice(1)));
+
+// ===== languages =====
+let lastText = "";
+const LANGS = [
+  ["English", "English", "en-IN", "Check a message before you tap."],
+  ["Hindi", "हिन्दी", "hi-IN", "टैप करने से पहले संदेश जाँचें।"],
+  ["Telugu", "తెలుగు", "te-IN", "నొక్కే ముందు సందేశాన్ని తనిఖీ చేయండి."],
+  ["Tamil", "தமிழ்", "ta-IN", "தட்டுவதற்கு முன் செய்தியைச் சரிபாருங்கள்."],
+  ["Kannada", "ಕನ್ನಡ", "kn-IN", "ಟ್ಯಾಪ್ ಮಾಡುವ ಮೊದಲು ಸಂದೇಶವನ್ನು ಪರಿಶೀಲಿಸಿ."],
+  ["Malayalam", "മലയാളം", "ml-IN", "ടാപ്പ് ചെയ്യുന്നതിന് മുമ്പ് സന്ദേശം പരിശോധിക്കുക."],
+  ["Marathi", "मराठी", "mr-IN", "टॅप करण्यापूर्वी संदेश तपासा."],
+  ["Bengali", "বাংলা", "bn-IN", "ট্যাপ করার আগে বার্তাটি যাচাই করুন।"],
+  ["Gujarati", "ગુજરાતી", "gu-IN", "ટેપ કરતા પહેલા સંદેશ તપાસો."],
+  ["Punjabi", "ਪੰਜਾਬੀ", "pa-IN", "ਟੈਪ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਸੁਨੇਹਾ ਜਾਂਚੋ।"],
+  ["Odia", "ଓଡ଼ିଆ", "or-IN", "ଟ୍ୟାପ୍ କରିବା ପୂର୍ବରୁ ମେସେଜ୍ ଯାଞ୍ଚ କରନ୍ତୁ।"],
+  ["Urdu", "اردو", "ur-IN", "ٹیپ کرنے سے پہلے پیغام جانچیں۔"],
+  ["Assamese", "অসমীয়া", "as-IN", "টেপ কৰাৰ আগতে বাৰ্তাটো পৰীক্ষা কৰক।"]
+];
+const langInfo = n => LANGS.find(l => l[0] === n) || LANGS[0];
+$("#lang").replaceChildren(...LANGS.map(l => { const o = document.createElement("option"); o.value = l[0]; o.textContent = l[0] === "English" ? "English" : `${l[1]} · ${l[0]}`; return o; }));
+$("#langGrid").replaceChildren(...LANGS.map(l => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "lang"; b.dataset.l = l[0];
+  const n = document.createElement("b"); n.textContent = l[1]; n.lang = l[2].split("-")[0];
+  const e = document.createElement("small"); e.textContent = l[0];
+  const p = document.createElement("p"); p.textContent = l[3]; p.lang = l[2].split("-")[0]; p.dir = l[0] === "Urdu" ? "rtl" : "ltr";
+  b.append(n, e, p);
+  b.addEventListener("click", () => { setLang(l[0]); showView("check"); });
+  return b;
+}));
+function setLang(name) {
+  const l = langInfo(name);
+  $("#lang").value = l[0];
+  try { localStorage.setItem("scamcheck:lang", l[0]); } catch {}
+  const sm = $("#sample"); sm.textContent = l[0] === "English" ? "" : l[3]; sm.lang = l[2].split("-")[0]; sm.dir = l[0] === "Urdu" ? "rtl" : "ltr";
+  document.querySelectorAll(".lang").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === l[0]));
+}
+$("#lang").addEventListener("change", e => setLang(e.target.value));
+let saved = "English"; try { saved = localStorage.getItem("scamcheck:lang") || "English"; } catch {}
+setLang(saved);
+
+// ===== voice input =====
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
+if (!SR) $("#mic").style.display = "none";
+$("#mic").addEventListener("click", () => {
+  if (rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = langInfo($("#lang").value)[2]; rec.continuous = true; rec.interimResults = false;
+  rec.onresult = e => {
+    let t = ""; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript + " ";
+    const m = $("#msg"); m.value = (m.value + " " + t).trim().slice(0, 2000);
+  };
+  rec.onerror = e => { $("#error").textContent = "Voice input stopped (" + e.error + "). Check microphone permission and language support."; };
+  rec.onend = () => { rec = null; $("#mic").textContent = "Speak"; };
+  rec.start(); $("#mic").textContent = "Stop";
+});
+
+// ===== report =====
+$("#report").addEventListener("click", async () => {
+  if (!lastResult) return;
+  const links = lastResult.links.map(l => l.url).join(", ") || "none";
+  const text = `Scam report summary\nType: ${lastResult.category}\nRisk score: ${lastResult.score}/100\nLinks: ${links}\nDate: ${new Date().toLocaleString()}\nMessage:\n${lastText.slice(0, 800)}`;
+  window.open("https://cybercrime.gov.in", "_blank", "noopener");
+  try { await navigator.clipboard.writeText(text); $("#report").textContent = "Copied. Paste it in the report form"; }
+  catch { $("#report").textContent = "Copy not allowed here"; }
+  setTimeout(() => { $("#report").textContent = "Copy report and open portal"; }, 3000);
+});
+
+// ===== QR =====
+let stream = null, scanTimer = null;
+function stopCam() { clearInterval(scanTimer); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } $("#qrVideo").style.display = "none"; }
+async function detector() {
+  if (!("BarcodeDetector" in window)) throw new Error("This browser cannot read QR codes. Paste the QR text below instead.");
+  return new BarcodeDetector({ formats: ["qr_code"] });
+}
+$("#qrCam").addEventListener("click", async () => {
+  $("#qrError").textContent = "";
+  try {
+    const d = await detector();
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const v = $("#qrVideo"); v.srcObject = stream; v.style.display = "block"; await v.play();
+    scanTimer = setInterval(async () => { try { const r = await d.detect(v); if (r.length) { stopCam(); checkQR(r[0].rawValue); } } catch {} }, 400);
+  } catch (e) { stopCam(); $("#qrError").textContent = e.message || "Could not open the camera."; }
+});
+$("#qrFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return; $("#qrError").textContent = "";
+  try {
+    const d = await detector(); const r = await d.detect(await createImageBitmap(f));
+    if (!r.length) throw new Error("No QR code found in that image.");
+    checkQR(r[0].rawValue);
+  } catch (err) { $("#qrError").textContent = err.message; }
+});
+$("#qrCheck").addEventListener("click", () => {
+  const t = $("#qrText").value.trim();
+  if (!t) { $("#qrError").textContent = "Paste the QR text first."; return; }
+  $("#qrError").textContent = ""; checkQR(t);
+});
+async function checkQR(payload) {
+  try {
+    const res = await fetch("/api/qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ payload }) });
+    let d = {}; try { d = await res.json(); } catch {}
+    if (!res.ok) throw new Error(d.error || "Something went wrong. Please try again.");
+    $("#qrResult").style.display = "block";
+    $("#qrVerdict").textContent = d.verdict; $("#qrVerdict").style.color = colorFor(d.risk >= 50 ? 80 : d.risk >= 25 ? 50 : 10);
+    fill($("#qrDetails"), d.details.length ? d.details : [d.payload], (li, t) => { li.textContent = t; });
+    fill($("#qrReasons"), d.reasons, (li, t) => { li.textContent = t; });
+  } catch (e) { $("#qrError").textContent = e.message; }
+}
+
+// ===== scam types =====
+const TYPES = [
+  ["Fake KYC or bank alert", "Your account will be blocked today. Update KYC at this link.", "Threat plus a link or a number to call.", "Banks do not fix KYC by SMS link. Visit the branch or use the official app."],
+  ["Lottery or prize", "You won Rs 25 lakh. Pay a small fee to claim it.", "You never entered a contest, and they ask for money first.", "You never pay to win. Delete it."],
+  ["OTP and UPI request", "Money sent to you by mistake. Please scan this QR or share the OTP to get it back.", "Anything that asks for your OTP, PIN, or to scan a QR to receive money.", "Never share an OTP or PIN. Scanning a QR only sends money out."],
+  ["Fake job or loan offer", "Earn Rs 5,000 a day from home. Pay a registration fee to start.", "Easy money for tiny work, plus an upfront fee.", "Real employers and lenders do not charge you first. Check the company on its official site."],
+  ["Courier or customs fee", "Your parcel is held. Pay Rs 49 customs fee at this link.", "A parcel you did not expect and a small payment link.", "Track parcels only in the courier's official app."],
+  ["Digital arrest or police call", "This is CBI. A video call says you will be arrested unless you transfer money.", "Fear, secrecy, and a demand to stay on a video call.", "Police never arrest over video call or ask for money. Hang up and call 1930."],
+  ["Electricity bill cut-off", "Your power will be cut tonight. Call this number now.", "A deadline and a personal mobile number.", "Pay bills only on your provider's official app or website."],
+  ["Fake customer care", "Refund pending. Install this screen-sharing app so we can help.", "A support number from a search result and a request to install an app.", "Never install screen-sharing apps for support. Use the number on the company's official site."]
+];
+$("#typesList").replaceChildren(...TYPES.map(t => {
+  const d = document.createElement("details"), sm = document.createElement("summary"); sm.textContent = t[0];
+  const q = document.createElement("p"); q.className = "q"; q.textContent = "Example: " + t[1];
+  const w = document.createElement("p"), wb = document.createElement("b"); wb.textContent = "Warning sign: "; w.append(wb, t[2]);
+  const a = document.createElement("p"), ab = document.createElement("b"); ab.textContent = "What to do: "; a.append(ab, t[3]);
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "ghost"; btn.textContent = "Check this example";
+  btn.addEventListener("click", () => { $("#msg").value = t[1]; showView("check"); window.scrollTo(0, 0); });
+  d.append(sm, q, w, a, btn); return d;
+}));
+
+showView(location.hash.slice(1));
+renderDash();
+</script>
+</body>
+</html>
