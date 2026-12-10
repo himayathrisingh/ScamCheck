@@ -221,12 +221,46 @@ function fill(el, items, render) {
   items.forEach(it => { const li = document.createElement("li"); render(li, it); el.append(li); });
 }
 
-// ----- history (stays on this device only) -----
-const KEY = "scamcheck:history";
-function loadHistory() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
-function saveHistory(h) { try { localStorage.setItem(KEY, JSON.stringify(h.slice(-50))); } catch {} }
-function renderDash() {
-  const h = loadHistory(); $("#dash").style.display = h.length ? "block" : "none"; if (!h.length) return;
+// ----- history (encrypted on this device with AES-GCM) -----
+const KEY = "scamcheck:history.enc";
+const OLD_KEY = "scamcheck:history"; // old plain-text history, removed below
+try { localStorage.removeItem(OLD_KEY); } catch {}
+function openDb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("scamcheck-keys", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("keys");
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function getKey() { // non-extractable key: JavaScript can use it but never read it
+  const db = await openDb();
+  const req = db.transaction("keys").objectStore("keys").get("k");
+  const found = await new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+  if (found) return found;
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  await new Promise((res, rej) => { const tx = db.transaction("keys", "readwrite"); tx.objectStore("keys").put(key, "k"); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  return key;
+}
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function loadHistory() {
+  try {
+    const raw = localStorage.getItem(KEY); if (!raw) return [];
+    const [iv, ct] = raw.split(".");
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, await getKey(), unb64(ct));
+    return JSON.parse(new TextDecoder().decode(plain)) || [];
+  } catch { return []; }
+}
+async function saveHistory(h) {
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12)); // new random IV every time
+    const data = new TextEncoder().encode(JSON.stringify(h.slice(-50)));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await getKey(), data));
+    localStorage.setItem(KEY, b64(iv) + "." + b64(ct));
+  } catch {}
+}
+async function renderDash() {
+  const h = await loadHistory(); $("#dash").style.display = h.length ? "block" : "none"; if (!h.length) return;
   $("#dTotal").textContent = h.length; $("#dScam").textContent = h.filter(x => x.score >= 40).length;
   const counts = {}; h.filter(x => x.score >= 40 && x.category !== "None").forEach(x => counts[x.category] = (counts[x.category] || 0) + 1);
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]), max = rows.length ? rows[0][1] : 1;
@@ -266,7 +300,7 @@ function show(d, text) {
   $("#note").textContent = d.source === "offline"
     ? "The AI service was unavailable, so this is a basic pattern check in English."
     : "AI result with link checks. Always confirm with your bank or the official company before acting.";
-  const h = loadHistory(); h.push({ t: Date.now(), score: d.score, category: d.category }); saveHistory(h); renderDash();
+  loadHistory().then(h => { h.push({ t: Date.now(), score: d.score, category: d.category }); return saveHistory(h); }).then(renderDash);
   $("#result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
